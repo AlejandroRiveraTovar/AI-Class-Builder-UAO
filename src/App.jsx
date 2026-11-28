@@ -57,23 +57,13 @@ const RUTAS = {
 const GUIA_DE_RUTA = {
   '/mis-trayectorias': 'mis-trayectorias',
   '/ceedi/trayectorias': 'trayectorias-ceedi',
-  '/centro-diseno': 'centro-diseno',
   '/asistentes/diseno-curricular': 'asistente-1',
   '/asistentes/diseno-microcurricular': 'asistente-2',
   '/asistentes/disena': 'asistente-3',
   '/asistentes/evaluacion': 'asistente-4',
   '/asistentes/aurea': 'asistente-5',
   '/asistentes/guiones': 'asistente-6',
-  '/historial': 'historial',
   '/exportacion': 'exportacion',
-  '/vista-previa': 'vista-previa',
-  '/analitica-trayectoria': 'analitica-trayectoria',
-  '/analitica': 'analitica',
-  '/chat': 'chat',
-  '/recursos': 'recursos',
-  '/recursos/plantillas': 'plantillas',
-  '/perfil': 'perfil',
-  '/ceedi/perfil': 'perfil-ceedi',
 };
 
 // Páginas propias de cada rol: si alguien del otro rol llega a ellas, va a su equivalente.
@@ -118,6 +108,19 @@ export default function App() {
     }
   }, [path, rol]);
 
+  let pagina;
+  let rutaGuia = path;
+  const contexto = path.match(/^\/contextualizacion(?:\/([1-5]))?$/);
+  if (contexto) {
+    const paso = contexto[1] || '1';
+    pagina = <Contextualizacion key={paso} pasoInicial={paso} />;
+  } else {
+    const Pagina = RUTAS[path] || Inicio;
+    if (!RUTAS[path]) rutaGuia = '/';
+    pagina = <Pagina key={path} />;
+  }
+  const idGuia = contexto ? 'contextualizacion' : GUIA_DE_RUTA[rutaGuia];
+
   const nav = useMemo(
     () => ({
       plegado,
@@ -126,9 +129,10 @@ export default function App() {
         guardar('menuPlegado', valor ? '1' : '0');
       },
       rol,
+      hayGuia: Boolean(idGuia),
       abrirGuia: () => setPeticionGuia((v) => v + 1),
     }),
-    [plegado, rol]
+    [plegado, rol, idGuia]
   );
 
   // Menú de adjuntar: se cierra al hacer clic fuera, con Escape o al elegir un archivo.
@@ -177,18 +181,6 @@ export default function App() {
     return () => document.removeEventListener('click', onClick);
   }, []);
 
-  let pagina;
-  let rutaGuia = path;
-  const contexto = path.match(/^\/contextualizacion(?:\/([1-5]))?$/);
-  if (contexto) {
-    const paso = contexto[1] || '1';
-    pagina = <Contextualizacion key={paso} pasoInicial={paso} />;
-  } else {
-    const Pagina = RUTAS[path] || Inicio;
-    if (!RUTAS[path]) rutaGuia = '/';
-    pagina = <Pagina key={path} />;
-  }
-  const idGuia = contexto ? 'contextualizacion' : GUIA_DE_RUTA[rutaGuia];
 
   return (
     <NavContext.Provider value={nav}>

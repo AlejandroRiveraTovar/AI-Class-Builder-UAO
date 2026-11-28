@@ -83,10 +83,10 @@ El rol se guarda en el navegador (`localStorage`) y el menú lateral cambia seg�
 
 ## Guía de cada página
 
-- La primera vez que alguien entra a una página interna (todas menos la landing, el inicio de sesión y la política de privacidad) aparece una guía paso a paso que resalta cada sección y explica para qué sirve.
-- Se puede volver a ver con el botón **Ayuda** del menú lateral.
+- Tienen guía paso a paso: Mis trayectorias (docente y CEEDi), el formulario de contextualización (una guía para las 5 partes), los 6 asistentes y la exportación. Aparece la primera vez que se entra a cada una después de iniciar sesión.
+- Se puede volver a ver con el botón **Ayuda** del menú lateral, que solo aparece en esas páginas.
 - Los pasos están en `src/lib/guias.js` (título, texto y selector CSS del elemento que se resalta). Las secciones se marcan en las páginas con el atributo `data-guia`.
-- Para volver a ver las guías como la primera vez, borra en el navegador las claves `aicb-guia-…` de `localStorage`.
+- Cada inicio de sesión (Iniciar sesión o Continuar con Google) reinicia las guías: las claves `aicb-guia-…` de `localStorage` se borran.
 
 ## Pantalla de referencia
 

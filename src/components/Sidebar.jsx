@@ -120,7 +120,7 @@ function MenuCuenta({ activo, cuenta }) {
  * Queda fijo a la altura de la pantalla y se puede plegar.
  */
 export default function Sidebar({ active }) {
-  const { plegado, setPlegado, rol, abrirGuia } = useNav();
+  const { plegado, setPlegado, rol, abrirGuia, hayGuia } = useNav();
   const cuenta = CUENTAS[rol] || CUENTAS.docente;
   const enlaces = ENLACES.map((e) =>
     e.id === 'trayectorias' && rol === 'ceedi' ? { ...e, texto: 'Trayectorias', href: '#/ceedi/trayectorias' } : e
@@ -137,7 +137,7 @@ export default function Sidebar({ active }) {
         onChange={(e) => setPlegado(e.target.checked)}
       />
       <aside className="menu-principal">
-        <a href="#/" className="menu-marca" aria-label="AI Class Builder, Universidad Autónoma de Occidente">
+        <div className="menu-marca" role="img" aria-label="AI Class Builder, Universidad Autónoma de Occidente">
           <span className="menu-marca-uao">uao</span>
           <span className="menu-marca-linea" />
           <span className="menu-marca-nombre">
@@ -145,7 +145,7 @@ export default function Sidebar({ active }) {
             <br />
             Builder
           </span>
-        </a>
+        </div>
 
         <nav aria-label="Principal" className="menu-nav" data-guia="menu">
           {enlaces.map((e) => (
@@ -162,6 +162,7 @@ export default function Sidebar({ active }) {
           ))}
         </nav>
 
+        {hayGuia ? (
         <button
           type="button"
           className="nav-ayuda"
@@ -172,6 +173,7 @@ export default function Sidebar({ active }) {
           <Icono paths={['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'M9.6 9.4a2.5 2.5 0 0 1 4.85.85c0 1.65-2.45 2.2-2.45 3.75', 'M12 17.2h.01']} />
           Ayuda
         </button>
+        ) : null}
 
         <label htmlFor="nav-pleg" className="nav-pleg-btn" title="Plegar o desplegar el menú">
           <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

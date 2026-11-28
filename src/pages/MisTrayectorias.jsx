@@ -18,6 +18,14 @@ var data = [
 { programa: 'Ingeniería Multimedia', asignatura: 'Interacción Humano-Computador', docente: 'Juan Martínez', estado: 'Completada', avance: 100, creada: '04/08/2026', editada: '30/08/2026' },
 { programa: 'Ingeniería Multimedia', asignatura: 'Animación Digital', docente: 'Juan Martínez', estado: 'Pendiente', avance: 10, creada: '18/09/2026', editada: '19/09/2026' }
 ];
+var unidadDe = {
+'Ingeniería Multimedia': 'Facultad de Ingeniería', 'Ingeniería Industrial': 'Facultad de Ingeniería', 'Ingeniería Informática': 'Facultad de Ingeniería', 'Ingeniería Mecatrónica': 'Facultad de Ingeniería',
+'Diseño de la Comunicación Gráfica': 'Facultad de Arquitectura, Urbanismo y Diseño',
+'Administración de Empresas': 'Facultad de Administración', 'Economía': 'Facultad de Administración',
+'Comunicación Social y Periodismo': 'Facultad de Comunicación Social, Periodismo y Medios Digitales',
+'Psicología': 'Facultad de Ciencias Humanas y Artes', 'Formación general': 'Facultad de Ciencias Humanas y Artes'
+};
+data = data.map(function (r) { return Object.assign({}, r, { unidad: unidadDe[r.programa] || 'Facultad de Ingeniería' }); });
 var pill = {
 'Pendiente': ['background: #FFFFFF; color: #AC0B32; border: 1.5px solid #AC0B32', 'background: #AC0B32'],
 'En progreso': ['background: #FF836C; color: #8A1428; border: 1.5px solid #FF836C', 'background: #8A1428'],
@@ -30,7 +38,7 @@ var f = this.state.filtro;
 var rows = data.filter(function (r) {
 if (self.state.borradas.indexOf(r.asignatura) >= 0) return false;
 var okF = f === 'todas' || r.estado === f;
-var okQ = !q || (r.asignatura + ' ' + r.programa).toLowerCase().indexOf(q) >= 0;
+var okQ = !q || (r.asignatura + ' ' + r.programa + ' ' + r.unidad).toLowerCase().indexOf(q) >= 0;
 return okF && okQ;
 }).map(function (r, i) {
 var partes = r.docente.split(' ');
@@ -200,6 +208,9 @@ export default function MisTrayectorias(props) {
                       Trayectoria
                     </th>
                     <th scope="col" style={sx("padding: 16px 20px; font-size: 14px; font-weight: 700")}>
+                      Unidad académica
+                    </th>
+                    <th scope="col" style={sx("padding: 16px 20px; font-size: 14px; font-weight: 700")}>
                       Programa
                     </th>
                     <th scope="col" style={sx("padding: 16px 20px; font-size: 14px; font-weight: 700")}>
@@ -226,6 +237,9 @@ export default function MisTrayectorias(props) {
                         <th scope="row" style={sx("padding: 14px 20px; text-align: left; font-size: 16px; font-weight: 700")}>
                           {r?.asignatura}
                         </th>
+                        <td style={sx("padding: 14px 20px; max-width: 220px; font-size: 14px; line-height: 1.35")}>
+                          {r?.unidad}
+                        </td>
                         <td style={sx("padding: 14px 20px")}>
                           {r?.programa}
                         </td>

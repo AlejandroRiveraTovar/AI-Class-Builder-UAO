@@ -37,10 +37,10 @@ claveVisible: ver,
 claveOculta: !ver,
 textoOjo: ver ? 'Ocultar contraseña' : 'Mostrar contraseña',
 alternarClave: function () { self.setState({ ver: !self.state.ver }); },
-entrarCeedi: function () { try { window.localStorage.setItem('aicb-rol', 'ceedi'); } catch (e) { /* sin almacenamiento */ } },
+entrarCeedi: function () { try { Object.keys(window.localStorage).forEach(function (k) { if (k.indexOf('aicb-guia-') === 0) window.localStorage.removeItem(k); }); } catch (e) { /* sin almacenamiento */ } try { window.localStorage.setItem('aicb-rol', 'ceedi'); } catch (e) { /* sin almacenamiento */ } },
 ingresar: function () {
 var cc = (self.state.correo || '').trim().toLowerCase();
-if (/^[^@\s]+@uao\.edu\.co$/.test(cc) && self.state.clave) { try { window.localStorage.setItem('aicb-rol', 'docente'); } catch (e) { /* sin almacenamiento */ } window.location.href = '#/mis-trayectorias'; }
+if (/^[^@\s]+@uao\.edu\.co$/.test(cc) && self.state.clave) { try { Object.keys(window.localStorage).forEach(function (k) { if (k.indexOf('aicb-guia-') === 0) window.localStorage.removeItem(k); }); } catch (e) { /* sin almacenamiento */ } try { window.localStorage.setItem('aicb-rol', 'docente'); } catch (e) { /* sin almacenamiento */ } window.location.href = '#/mis-trayectorias'; }
 else { self.setState({ intento: true }); }
 }
 };

@@ -11,6 +11,7 @@ super(props);
 var p = parseInt(props.pasoInicial, 10);
 this.state = {
 paso: p >= 1 && p <= 5 ? p : 1,
+unidades: [],
 programas: [],
 nombre: '',
 nivel: '', creditos: '', semestre: '', semanas: '', horas: '', modalidad: '',
@@ -38,6 +39,7 @@ ir: function () { self.setState({ paso: n }); }
 };
 });
 var pct = s.paso * 20;
+var todasUnidades = ['Facultad de Ingeniería', 'Facultad de Arquitectura, Urbanismo y Diseño', 'Facultad de Administración', 'Facultad de Comunicación Social, Periodismo y Medios Digitales', 'Facultad de Ciencias Humanas y Artes', 'Facultad de Ciencias Básicas'];
 var todos = ['Ingeniería Multimedia', 'Diseño de la Comunicación Gráfica', 'Comunicación Social y Periodismo', 'Cine y Comunicación Digital', 'Ingeniería Informática'];
 var opcion = function (on) { return 'display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 10px 16px; box-sizing: border-box; border-radius: 12px; cursor: pointer; font-size: 15px; font-weight: 700; ' + (on ? 'background: #FBF5EC; border: 1.5px solid #FF051E' : 'background: #FFFFFF; border: 1.5px solid #E3CFC2'); };
 var niveles = ['Pregrado', 'Posgrado'].map(function (n) { return { nombre: n, on: s.nivel === n, caja: opcion(s.nivel === n), elegir: function () { self.setState({ nivel: n }); } }; });
@@ -74,6 +76,9 @@ return {
 pasos: pasos, paso: s.paso, pct: pct,
 barra: 'width: ' + pct + '%; height: 100%; border-radius: 999px; background: #FF051E',
 v1: s.paso === 1, v2: s.paso === 2, v3: s.paso === 3, v4: s.paso === 4, v5: s.paso === 5, noV1: s.paso !== 1,
+unidadesSel: s.unidades.map(function (g) { return { nombre: g, quitar: function () { self.setState({ unidades: self.state.unidades.filter(function (x) { return x !== g; }) }); } }; }),
+unidadesDisp: todasUnidades.filter(function (g) { return s.unidades.indexOf(g) < 0; }),
+agregarUnidad: function (e) { var v = e.target.value; if (v) self.setState({ unidades: self.state.unidades.concat([v]) }); },
 programasSel: s.programas.map(function (g) { return { nombre: g, quitar: function () { self.setState({ programas: self.state.programas.filter(function (x) { return x !== g; }) }); } }; }),
 programasDisp: todos.filter(function (g) { return s.programas.indexOf(g) < 0; }),
 agregarPrograma: function (e) { var v = e.target.value; if (v) self.setState({ programas: self.state.programas.concat([v]) }); },
@@ -261,48 +266,97 @@ export default function Contextualizacion(props) {
                     {" "}
                   </div>
                   {" "}
-                  <div className="campo">
+                  <div className="fila">
                     {" "}
-                    <span className="etq" id="l-prog">
-                      Programas académicos{" "}
-                      <b aria-hidden="true">
-                        *
-                      </b>
-                    </span>
-                    {" "}
-                    <div role="group" aria-labelledby="l-prog" style={sx("display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 48px; padding: 6px 8px; box-sizing: border-box; border-radius: 12px; border: 1.5px solid #E3CFC2")}>
+                    <div className="campo">
                       {" "}
-                      {(v.programasSel || []).map((g, g_i) => (
-                        <Fragment key={g_i}>
-                          {" "}
-                          <span style={sx("display: inline-flex; align-items: center; gap: 2px; padding-left: 12px; border-radius: 999px; background: #FBF5EC; border: 1px solid #FF836C; font-size: 14px; font-weight: 700")}>
-                            {g?.nombre}
-                            <button type="button" onClick={g?.quitar} aria-label={`Quitar ${g?.nombre ?? ''}`} style={sx("width: 36px; height: 36px; border: 0; background: transparent; color: #AC0B32; font-size: 18px; cursor: pointer")}>
-                              ×
-                            </button>
-                          </span>
-                          {" "}
-                        </Fragment>
-                      ))}
+                      <span className="etq" id="l-unid">
+                        Unidades académicas{" "}
+                        <b aria-hidden="true">
+                          *
+                        </b>
+                      </span>
                       {" "}
-                      <select value="" onChange={v.agregarPrograma} aria-label="Agregar programa académico" style={sx("flex: 1 1 200px; min-width: 0; min-height: 36px; border: 0; background: transparent; color: #8A1428; font-family: inherit; font-size: 15px; cursor: pointer")}>
-                        <option value="">
-                          + Agregar programa
-                        </option>
-                        {(v.programasDisp || []).map((o, o_i) => (
-                          <Fragment key={o_i}>
-                            <option value={o ?? ''}>
-                              {o}
-                            </option>
+                      <div role="group" aria-labelledby="l-unid" style={sx("display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 48px; padding: 6px 8px; box-sizing: border-box; border-radius: 12px; border: 1.5px solid #E3CFC2")}>
+                        {" "}
+                        {(v.unidadesSel || []).map((g, g_i) => (
+                          <Fragment key={g_i}>
+                            {" "}
+                            <span style={sx("display: inline-flex; align-items: center; gap: 2px; padding-left: 12px; border-radius: 999px; background: #FBF5EC; border: 1px solid #FF836C; font-size: 14px; font-weight: 700")}>
+                              {g?.nombre}
+                              <button type="button" onClick={g?.quitar} aria-label={`Quitar ${g?.nombre ?? ''}`} style={sx("width: 36px; height: 36px; border: 0; background: transparent; color: #AC0B32; font-size: 18px; cursor: pointer")}>
+                                ×
+                              </button>
+                            </span>
+                            {" "}
                           </Fragment>
                         ))}
-                      </select>
+                        {" "}
+                        <select value="" onChange={v.agregarUnidad} aria-label="Agregar unidad académica" style={sx("flex: 1 1 200px; min-width: 0; min-height: 36px; border: 0; background: transparent; color: #8A1428; font-family: inherit; font-size: 15px; cursor: pointer")}>
+                          <option value="">
+                            + Agregar unidad
+                          </option>
+                          {(v.unidadesDisp || []).map((o, o_i) => (
+                            <Fragment key={o_i}>
+                              <option value={o ?? ''}>
+                                {o}
+                              </option>
+                            </Fragment>
+                          ))}
+                        </select>
+                        {" "}
+                      </div>
+                      {" "}
+                      <span className="ayuda">
+                        Puedes elegir una o varias unidades.
+                      </span>
                       {" "}
                     </div>
                     {" "}
-                    <span className="ayuda">
-                      Puedes elegir uno o varios programas.
-                    </span>
+                    <div className="campo">
+                      {" "}
+                      <span className="etq" id="l-prog">
+                        Programas académicos{" "}
+                        <b aria-hidden="true">
+                          *
+                        </b>
+                      </span>
+                      {" "}
+                      <div role="group" aria-labelledby="l-prog" style={sx("display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 48px; padding: 6px 8px; box-sizing: border-box; border-radius: 12px; border: 1.5px solid #E3CFC2")}>
+                        {" "}
+                        {(v.programasSel || []).map((g, g_i) => (
+                          <Fragment key={g_i}>
+                            {" "}
+                            <span style={sx("display: inline-flex; align-items: center; gap: 2px; padding-left: 12px; border-radius: 999px; background: #FBF5EC; border: 1px solid #FF836C; font-size: 14px; font-weight: 700")}>
+                              {g?.nombre}
+                              <button type="button" onClick={g?.quitar} aria-label={`Quitar ${g?.nombre ?? ''}`} style={sx("width: 36px; height: 36px; border: 0; background: transparent; color: #AC0B32; font-size: 18px; cursor: pointer")}>
+                                ×
+                              </button>
+                            </span>
+                            {" "}
+                          </Fragment>
+                        ))}
+                        {" "}
+                        <select value="" onChange={v.agregarPrograma} aria-label="Agregar programa académico" style={sx("flex: 1 1 200px; min-width: 0; min-height: 36px; border: 0; background: transparent; color: #8A1428; font-family: inherit; font-size: 15px; cursor: pointer")}>
+                          <option value="">
+                            + Agregar programa
+                          </option>
+                          {(v.programasDisp || []).map((o, o_i) => (
+                            <Fragment key={o_i}>
+                              <option value={o ?? ''}>
+                                {o}
+                              </option>
+                            </Fragment>
+                          ))}
+                        </select>
+                        {" "}
+                      </div>
+                      {" "}
+                      <span className="ayuda">
+                        Puedes elegir uno o varios programas.
+                      </span>
+                      {" "}
+                    </div>
                     {" "}
                   </div>
                   {" "}
@@ -318,6 +372,39 @@ export default function Contextualizacion(props) {
                     <input className="ctrl" type="text" required value={v.nombre ?? ''} onChange={v.setNombre} placeholder="Por ejemplo, Diseño de Interacción" />
                     {" "}
                   </label>
+                  {" "}
+                  <fieldset className="campo" style={sx("margin: 0; padding: 0; border: 0")}>
+                    {" "}
+                    <legend className="etq" style={sx("padding: 0; margin-bottom: 8px")}>
+                      Modalidad{" "}
+                      <b aria-hidden="true">
+                        *
+                      </b>
+                    </legend>
+                    {" "}
+                    <div style={sx("display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px")}>
+                      {" "}
+                      {(v.modalidades || []).map((o, o_i) => (
+                        <Fragment key={o_i}>
+                          {" "}
+                          <label style={sx(o?.caja)}>
+                            <input type="radio" name="modalidad" checked={!!o?.on} onChange={o?.elegir} />
+                            <span style={sx("display: flex; flex-direction: column")}>
+                              <span>
+                                {o?.nombre}
+                              </span>
+                              <span style={sx("font-size: 13px; font-weight: 500; color: #A1434F")}>
+                                {o?.detalle}
+                              </span>
+                            </span>
+                          </label>
+                          {" "}
+                        </Fragment>
+                      ))}
+                      {" "}
+                    </div>
+                    {" "}
+                  </fieldset>
                   {" "}
                   <div className="fila">
                     {" "}
@@ -490,39 +577,6 @@ export default function Contextualizacion(props) {
                     </div>
                     {" "}
                   </div>
-                  {" "}
-                  <fieldset className="campo" style={sx("margin: 0; padding: 0; border: 0")}>
-                    {" "}
-                    <legend className="etq" style={sx("padding: 0; margin-bottom: 8px")}>
-                      Modalidad{" "}
-                      <b aria-hidden="true">
-                        *
-                      </b>
-                    </legend>
-                    {" "}
-                    <div style={sx("display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px")}>
-                      {" "}
-                      {(v.modalidades || []).map((o, o_i) => (
-                        <Fragment key={o_i}>
-                          {" "}
-                          <label style={sx(o?.caja)}>
-                            <input type="radio" name="modalidad" checked={!!o?.on} onChange={o?.elegir} />
-                            <span style={sx("display: flex; flex-direction: column")}>
-                              <span>
-                                {o?.nombre}
-                              </span>
-                              <span style={sx("font-size: 13px; font-weight: 500; color: #A1434F")}>
-                                {o?.detalle}
-                              </span>
-                            </span>
-                          </label>
-                          {" "}
-                        </Fragment>
-                      ))}
-                      {" "}
-                    </div>
-                    {" "}
-                  </fieldset>
                   {" "}
                 </div>
                 {" "}
