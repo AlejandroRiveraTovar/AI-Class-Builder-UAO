@@ -1,6 +1,6 @@
 # AI Class Builder UAO · Frontend en React
 
-Aplicación web (solo frontend) de AI Class Builder UAO, construida con **React 18 y JavaScript (JSX)**, sin librerías adicionales. Vite se usa únicamente como herramienta de desarrollo y compilación.
+Aplicación web (frontend) de AI Class Builder UAO, construida con **React 18 y JavaScript (JSX)**, sin librerías adicionales. Se conecta al backend AICB y a Supabase Auth (ver *Conexión con el backend*). Vite se usa únicamente como herramienta de desarrollo y compilación.
 
 ## Requisitos
 
@@ -28,8 +28,11 @@ src/
     Sidebar.jsx / .css     Menú principal (fijo a la altura de la pantalla y plegable)
     NavContext.js          Estado compartido: menú plegado, rol y apertura de la guía
     Guia.jsx / .css        Guía paso a paso de cada página
+    MensajeIA.jsx          Burbuja con la respuesta (o el error) de un asistente
   lib/
     router.js              Navegación por rutas con # (sin librerías)
+    auth.js                Sesión con Supabase Auth (token, renovación, cierre de sesión)
+    api.js                 Cliente del backend AICB (/api/v1/...)
     pageLogic.js           Base para el estado de cada página (usePageLogic)
     sx.js                  Convierte estilos en línea a objetos de estilo de React
     guias.js               Pasos de la guía de cada página
@@ -70,46 +73,70 @@ Cada hoja de estilos de página lleva un prefijo propio (`.pg-nombre-de-pagina`)
 
 Una ruta desconocida lleva a la página de inicio.
 
-## Conexión con el backend (repositorio `aicb-api`)
+## Conexión con el backend (AICB)
 
-El backend es un repositorio aparte. El frontend solo necesita que esté accesible en `http://localhost:3001`.
+El frontend habla con el backend **AICB** (Next.js, `/api/v1/...`) y con **Supabase Auth** para iniciar sesión. No usa librerías adicionales: todo está en `fetch`.
 
-1. Copia `.env.example` a `.env` y completa `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` (clave publicable, nunca la secreta; debe ser el **mismo proyecto** que usa el backend).
-2. **Desarrollo:** Vite reenvía `/api` al backend (`VITE_DEV_API_TARGET`), así que no hace falta configurar CORS. Reinicia `npm run dev` cada vez que cambies `.env`.
-3. **Producción:** si el backend está en otro dominio, define `VITE_API_URL`, y el backend debe incluir el dominio del frontend en su `ALLOWED_ORIGIN`. Si ambos se sirven bajo el mismo dominio, déjalo vacío.
+### Configuración
 
-Capa de conexión (`src/lib`):
+1. Copia `.env.example` a `.env` y completa los valores (ver tabla). El proyecto de Supabase debe ser **el mismo** que usa el backend (`SUPABASE_URL` de `AICB/.env.local`).
+2. Arranca el backend: en `AICB`, `npm run dev` (puerto 3001).
+3. Arranca el frontend: `npm run dev` (puerto 5173). En desarrollo Vite reenvía `/api` al backend (`server.proxy` en `vite.config.js`), así que no hay problemas de CORS.
 
-| Archivo | Para qué sirve |
+| Variable | Uso |
 |---|---|
-| `supabase.js` | Cliente de Supabase con clave publicable |
-| `auth.jsx` | `AuthProvider` y `useAuth()` (sesión, rol, cierre de sesión) |
-| `api.js` | Cliente REST con `Authorization: Bearer`; errores como `ApiError` |
-| `tracking.js` | `track()` envía los eventos del Tracking Plan en lotes |
-| `consent.js` | Registra la autorización de uso de datos (consentimiento) |
-| `agentChat.js` | Envía los mensajes de las páginas de asistentes al backend |
+| `VITE_SUPABASE_URL` | URL del proyecto Supabase (la misma del backend). |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Clave **publicable** (`sb_publishable_...`). Nunca la secreta. |
+| `VITE_API_URL` | Vacío en desarrollo. En producción, URL del backend (ej. `https://api.ejemplo.edu.co`). Ese backend debe tener el dominio del frontend en su `ALLOWED_ORIGIN`. |
+| `VITE_DEV_API_TARGET` | Solo desarrollo: destino del proxy (por defecto `http://localhost:3001`). |
 
-Páginas ya conectadas: Inicio de sesión (Supabase Auth), los 6 asistentes (`POST /agents/<id>/run` y eventos de analítica) y la parte 5 de la contextualización (consentimiento). El resto sigue con datos de ejemplo hasta que el backend tenga los endpoints.
+> Si publicas `dist` en un servidor estático y el backend está en otro dominio, `VITE_API_URL` es obligatorio: con el valor vacío las peticiones irían al propio servidor estático.
 
-## Datos
+### Cómo funciona
 
-Los datos que se muestran (trayectorias, conversaciones, analítica, etc.) son de ejemplo y viven en la lógica de cada página (`class Logic` al inicio de cada archivo de `src/pages`). Para conectar el backend, reemplaza esos datos por llamadas a la API, por ejemplo con `fetch` dentro de un `useEffect`.
+```
+src/lib/auth.js   Sesión con Supabase Auth (correo+contraseña, Google). Guarda y renueva el token.
+src/lib/api.js    Cliente del backend: añade "Authorization: Bearer <token>" y traduce los errores.
+src/components/MensajeIA.jsx   Burbuja de respuesta del asistente (pendiente, respuesta o error).
+```
+
+- **Inicio de sesión** (`InicioSesion.jsx`): valida con Supabase y luego pregunta el rol real al backend (`GET /api/v1/me`). El rol ya no se decide en el navegador.
+- **Asistentes** (6 páginas): al enviar un mensaje llaman a `POST /api/v1/agents/<id>/run` con `{ "message": "..." }` y muestran la respuesta (o el error).
+
+| Página | Id del agente en el backend |
+|---|---|
+| Asistente 1 · Diseño curricular | `diseno_curricular` |
+| Asistente 2 · Diseño microcurricular | `diseno_microcurricular` |
+| Asistente 3 · Diseña UAO | `actividades_aprendizaje` |
+| Asistente 4 · Instrumentos de evaluación | `instrumentos_evaluacion` |
+| Asistente 5 · AUREA | `aurea` |
+| Asistente 6 · Guiones técnicos | `guion_tecnico` |
+
+- **Sesión vencida**: si el backend responde 401 se borra la sesión y se vuelve al inicio de sesión.
+- **Cerrar sesión** (menú de la cuenta): cierra la sesión en Supabase y borra la local.
+- **Continuar con Google**: requiere activar el proveedor Google en Supabase y agregar la URL del frontend en *Authentication → URL Configuration → Redirect URLs*.
+
+`src/lib/api.js` ya incluye funciones para el resto de la API (`obtenerConsentimiento`, `registrarConsentimiento`, `enviarEventos`, `listarIndicadores`, `obtenerResumenAnalitica`), pendientes de conectar a sus pantallas.
+
+### Qué sigue siendo de ejemplo
+
+Trayectorias, historial, analítica, chat de comentarios, recursos y los textos de cada asistente (etapas, propuestas) siguen siendo datos de demostración dentro de `class Logic` de cada página. El nombre y las iniciales de la cuenta (menú lateral) también son fijos por rol. Las conversaciones con los asistentes no se guardan: al salir de la página se pierden, y cada mensaje se envía sin el historial anterior (el backend recibe solo `message`).
 
 ## Roles
 
-El rol viene de la sesión real (`app_metadata.role` en Supabase), no de la navegación:
+El rol lo entrega el backend (`GET /api/v1/me`, desde `app_metadata.role` de Supabase) y la interfaz lo guarda en `localStorage` (`aicb-rol`) solo para pintar el menú:
 
-- **Docente** (`docente`, valor por defecto, y también `custodio`): ve solo sus trayectorias.
-- **Colaborador CEEDi** (`ceedi` y `tecnico`): ve las trayectorias de todo el cuerpo docente, su perfil y la analítica.
+- `docente` (y cualquier rol sin asignar): ve **Mis trayectorias** y **Mi perfil** de docente.
+- `ceedi` y `tecnico`: ven las páginas `#/ceedi/...`.
 
-Quien administra Supabase asigna el rol. Las páginas siguen leyendo `localStorage['aicb-rol']`, pero ahora lo escribe `src/lib/auth.jsx` a partir de la sesión. El backend vuelve a validar el rol en cada petición. Los nombres y correos de los perfiles (`Perfil.jsx`, `PerfilCeedi.jsx`) son todavía de ejemplo.
+Un docente que entra a una página `#/ceedi/...` es devuelto a `#/mis-trayectorias`. El backend vuelve a validar el rol en cada acción, así que modificar `localStorage` no da acceso a datos.
 
 ## Guía de cada página
 
 - Tienen guía paso a paso: Mis trayectorias (docente y CEEDi), el formulario de contextualización (una guía para las 5 partes), los 6 asistentes y la exportación. Aparece la primera vez que se entra a cada una después de iniciar sesión.
 - Se puede volver a ver con el botón **Ayuda** del menú lateral, que solo aparece en esas páginas.
 - Los pasos están en `src/lib/guias.js` (título, texto y selector CSS del elemento que se resalta). Las secciones se marcan en las páginas con el atributo `data-guia`.
-- Cada inicio de sesión reinicia las guías: las claves `aicb-guia-…` de `localStorage` se borran.
+- Cada inicio de sesión (Iniciar sesión o Continuar con Google) reinicia las guías: las claves `aicb-guia-…` de `localStorage` se borran.
 
 ## Pantalla de referencia
 

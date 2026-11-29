@@ -1,8 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { navigate, useRoute } from './lib/router.js';
 import { NavContext } from './components/NavContext.js';
-import { AuthProvider, useAuth } from './lib/auth.jsx';
-import { supabase } from './lib/supabase.js';
 import Guia from './components/Guia.jsx';
 import GUIAS from './lib/guias.js';
 import Inicio from './pages/Inicio.jsx';
@@ -68,12 +66,8 @@ const GUIA_DE_RUTA = {
   '/exportacion': 'exportacion',
 };
 
-// Páginas que se pueden ver sin iniciar sesión.
-const RUTAS_PUBLICAS = ['/', '/iniciar-sesion', '/politica-privacidad'];
-
 // Páginas propias de cada rol: si alguien del otro rol llega a ellas, va a su equivalente.
 const EQUIVALENTE_CEEDI = { '/mis-trayectorias': '/ceedi/trayectorias', '/perfil': '/ceedi/perfil' };
-const EQUIVALENTE_DOCENTE = { '/ceedi/trayectorias': '/mis-trayectorias', '/ceedi/perfil': '/perfil' };
 
 function leer(clave, porDefecto) {
   try {
@@ -91,29 +85,29 @@ function guardar(clave, valor) {
   }
 }
 
-function AppInterna() {
+export default function App() {
   const path = useRoute();
-  const { loading, session, rolUI } = useAuth();
   const [plegado, setPlegadoState] = useState(() => leer('menuPlegado', '0') === '1');
-  const rol = rolUI || 'docente'; // rol real de la sesión (ver lib/auth.jsx)
+  const [rol, setRol] = useState(() => leer('aicb-rol', 'docente'));
   const [peticionGuia, setPeticionGuia] = useState(0);
+  const anterior = useRef(path);
 
-  // Acceso según la sesión y el rol reales. El backend vuelve a validar cada petición.
+  // El rol lo confirma el backend (GET /api/v1/me) al iniciar sesión y se guarda en localStorage.
+  // Aquí solo se sincroniza el estado de la interfaz con ese valor.
   useEffect(() => {
-    if (loading) return;
-    if (!session) {
-      // Se confirma con Supabase antes de redirigir: justo después de iniciar sesión el estado
-      // de React puede ir un instante por detrás de la sesión ya guardada.
-      if (!RUTAS_PUBLICAS.includes(path)) {
-        supabase.auth.getSession().then(({ data }) => {
-          if (!data.session) navigate('/iniciar-sesion');
-        });
-      }
+    anterior.current = path;
+    const guardado = leer('aicb-rol', 'docente');
+    if (guardado !== rol) {
+      setRol(guardado);
       return;
     }
-    if (rol === 'ceedi' && EQUIVALENTE_CEEDI[path]) navigate(EQUIVALENTE_CEEDI[path]);
-    else if (rol === 'docente' && path.startsWith('/ceedi/')) navigate(EQUIVALENTE_DOCENTE[path] || '/mis-trayectorias');
-  }, [loading, session, path, rol]);
+    // Un docente no puede ver páginas de CEEDi (el backend de todos modos rechazaría sus datos).
+    if (rol !== 'ceedi' && path.startsWith('/ceedi/')) {
+      navigate('/mis-trayectorias');
+    } else if (rol === 'ceedi' && EQUIVALENTE_CEEDI[path]) {
+      navigate(EQUIVALENTE_CEEDI[path]);
+    }
+  }, [path, rol]);
 
   let pagina;
   let rutaGuia = path;
@@ -188,21 +182,11 @@ function AppInterna() {
     return () => document.removeEventListener('click', onClick);
   }, []);
 
-  // Mientras se comprueba la sesión (o se redirige) no se pinta contenido privado.
-  if (loading || (!session && !RUTAS_PUBLICAS.includes(path))) return null;
 
   return (
     <NavContext.Provider value={nav}>
       {pagina}
       {idGuia ? <Guia key={idGuia} id={idGuia} pasos={GUIAS[idGuia] || []} peticion={peticionGuia} /> : null}
     </NavContext.Provider>
-  );
-}
-
-export default function App() {
-  return (
-    <AuthProvider>
-      <AppInterna />
-    </AuthProvider>
   );
 }

@@ -1,19 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNav } from './NavContext.js';
-import { useAuth, ROL_TEXTO } from '../lib/auth.jsx';
-import { navigate } from '../lib/router.js';
+import { cerrarSesion } from '../lib/auth.js';
 import './Sidebar.css';
 
-// Página de perfil según el rol de la interfaz.
-const PERFIL = { docente: '#/perfil', ceedi: '#/ceedi/perfil' };
-
-// Nombre e iniciales a partir de la sesión real.
-function cuentaDe(user, role, rol) {
-  const correo = user?.email ?? '';
-  const nombre = user?.user_metadata?.full_name || user?.user_metadata?.name || correo.split('@')[0] || 'Usuario';
-  const iniciales = nombre.split(/[\s@._-]+/).filter(Boolean).slice(0, 2).map((p) => p[0].toUpperCase()).join('') || 'U';
-  return { iniciales, nombre, rol: ROL_TEXTO[role] || ROL_TEXTO.docente, perfil: PERFIL[rol] || PERFIL.docente };
-}
+// Datos de la persona según su rol (versión de demostración, sin servidor).
+const CUENTAS = {
+  docente: { iniciales: 'JM', nombre: 'Juan Martínez', rol: 'Docente UAO', perfil: '#/perfil' },
+  ceedi: { iniciales: 'LG', nombre: 'Laura Gómez', rol: 'Colaboradora CEEDi', perfil: '#/ceedi/perfil' },
+};
 
 const ENLACES = [
   {
@@ -63,7 +57,6 @@ const ICONO_SALIR = ['M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4', 'M16 17l5-5-5-5'
  * Se cierra al hacer clic fuera, al pulsar Escape o al elegir una opción.
  */
 function MenuCuenta({ activo, cuenta }) {
-  const { signOut } = useAuth();
   const [abierto, setAbierto] = useState(false);
   const ref = useRef(null);
 
@@ -95,16 +88,7 @@ function MenuCuenta({ activo, cuenta }) {
             Configuración
           </a>
           <hr />
-          <a
-            href="#/"
-            className="salir"
-            onClick={async (e) => {
-              e.preventDefault();
-              setAbierto(false);
-              await signOut();
-              navigate('/');
-            }}
-          >
+          <a href="#/" className="salir" onClick={() => { setAbierto(false); cerrarSesion(); }}>
             <Icono paths={ICONO_SALIR} size={18} />
             Cerrar sesión
           </a>
@@ -138,8 +122,7 @@ function MenuCuenta({ activo, cuenta }) {
  */
 export default function Sidebar({ active }) {
   const { plegado, setPlegado, rol, abrirGuia, hayGuia } = useNav();
-  const { user, role } = useAuth();
-  const cuenta = cuentaDe(user, role, rol);
+  const cuenta = CUENTAS[rol] || CUENTAS.docente;
   const enlaces = ENLACES.map((e) =>
     e.id === 'trayectorias' && rol === 'ceedi' ? { ...e, texto: 'Trayectorias', href: '#/ceedi/trayectorias' } : e
   );

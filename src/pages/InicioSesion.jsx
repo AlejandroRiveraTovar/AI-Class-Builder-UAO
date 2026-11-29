@@ -1,15 +1,15 @@
 import { useEffect } from 'react';
 import { PageLogic, usePageLogic } from '../lib/pageLogic.js';
 import { sx } from '../lib/sx.js';
-import { iniciarSesion, mensajeDeLogin } from '../lib/auth.jsx';
-import { navigate } from '../lib/router.js';
+import { iniciarSesion, iniciarConGoogle, reiniciarGuias, borrarSesion, AuthError } from '../lib/auth.js';
+import { sincronizarRol, ApiError } from '../lib/api.js';
 import './InicioSesion.css';
 
 // Lógica y datos de la página (estado local, sin servidor).
 class Logic extends PageLogic {
 constructor(props) {
 super(props);
-this.state = { correo: '', clave: '', ver: false, intento: false, cargando: false, errorGeneral: '' };
+this.state = { correo: '', clave: '', ver: false, intento: false, cargando: false, errorServidor: '' };
 }
 renderVals() {
 var self = this;
@@ -21,18 +21,6 @@ else if (!/^[^@\s]+@uao\.edu\.co$/.test(c)) errC = 'Usa tu correo institucional,
 }
 var errK = this.state.intento && !this.state.clave;
 var ver = this.state.ver;
-// Cada inicio de sesión reinicia las guías de página (claves aicb-guia-… de localStorage).
-var reiniciarGuias = function () { try { Object.keys(window.localStorage).forEach(function (k) { if (k.indexOf('aicb-guia-') === 0) window.localStorage.removeItem(k); }); } catch (e) { /* sin almacenamiento */ } };
-var ingresar = function () {
-var cc = (self.state.correo || '').trim().toLowerCase();
-if (!(/^[^@\s]+@uao\.edu\.co$/.test(cc) && self.state.clave)) { self.setState({ intento: true }); return; }
-if (self.state.cargando) return;
-self.setState({ cargando: true, errorGeneral: '' });
-iniciarSesion(cc, self.state.clave)
-.then(function () { reiniciarGuias(); navigate('/mis-trayectorias'); })
-.catch(function (err) { self.setState({ errorGeneral: mensajeDeLogin(err) }); })
-.then(function () { self.setState({ cargando: false }); });
-};
 return {
 correo: this.state.correo,
 clave: this.state.clave,
@@ -51,11 +39,33 @@ claveVisible: ver,
 claveOculta: !ver,
 textoOjo: ver ? 'Ocultar contraseña' : 'Mostrar contraseña',
 alternarClave: function () { self.setState({ ver: !self.state.ver }); },
-ingresar: ingresar,
-teclaClave: function (e) { if (e.key === 'Enter') { e.preventDefault(); ingresar(); } },
+entrarCeedi: function (e) {
+if (e && e.preventDefault) e.preventDefault();
+if (self.state.cargando) return;
+try { iniciarConGoogle(); } catch (err) { self.setState({ errorServidor: (err && err.message) || 'No fue posible iniciar con Google.' }); }
+},
 cargando: this.state.cargando,
-hayErrorGeneral: !!this.state.errorGeneral,
-errorGeneral: this.state.errorGeneral
+textoIngresar: this.state.cargando ? 'Ingresando…' : 'Iniciar sesión',
+hayErrorServidor: !!this.state.errorServidor,
+errorServidor: this.state.errorServidor,
+ingresar: async function () {
+if (self.state.cargando) return;
+var cc = (self.state.correo || '').trim().toLowerCase();
+if (!(/^[^@\s]+@uao\.edu\.co$/.test(cc) && self.state.clave)) { self.setState({ intento: true, errorServidor: '' }); return; }
+self.setState({ cargando: true, errorServidor: '' });
+try {
+// 1) Supabase valida las credenciales y entrega el token; 2) el backend confirma el rol.
+await iniciarSesion(cc, self.state.clave);
+var rol = await sincronizarRol();
+reiniciarGuias();
+self.setState({ cargando: false, clave: '' });
+window.location.href = rol === 'ceedi' ? '#/ceedi/trayectorias' : '#/mis-trayectorias';
+} catch (err) {
+borrarSesion();
+var msg = (err instanceof AuthError || err instanceof ApiError) ? err.message : 'No fue posible iniciar sesión. Inténtalo de nuevo.';
+self.setState({ cargando: false, errorServidor: msg });
+}
+}
 };
 }
 }
@@ -175,7 +185,7 @@ export default function InicioSesion(props) {
                     <path d="M8 10V7a4 4 0 0 1 8 0v3"></path>
                   </svg>
                   {" "}
-                  <input id="clave" type={v.tipoClave} autoComplete="current-password" placeholder="Escribe tu contraseña" value={v.clave ?? ''} onChange={v.cambiarClave} onKeyDown={v.teclaClave} aria-invalid={v.claveInvalida} aria-describedby="error-clave" />
+                  <input id="clave" type={v.tipoClave} autoComplete="current-password" placeholder="Escribe tu contraseña" value={v.clave ?? ''} onChange={v.cambiarClave} aria-invalid={v.claveInvalida} aria-describedby="error-clave" />
                   {" "}
                   <button type="button" className="ojo" onClick={v.alternarClave} aria-pressed={v.verClave} aria-label={v.textoOjo} title={v.textoOjo}>
                     {" "}
@@ -220,12 +230,6 @@ export default function InicioSesion(props) {
                 {" "}
               </div>
               {" "}
-              {v.hayErrorGeneral ? (
-                <span className="msj" role="alert">
-                  {v.errorGeneral}
-                </span>
-              ) : null}
-              {" "}
               <div className="fila">
                 {" "}
                 <label className="recordar">
@@ -239,13 +243,26 @@ export default function InicioSesion(props) {
                 {" "}
               </div>
               {" "}
-              <button type="button" className="btn btn-pri" onClick={v.ingresar} disabled={v.cargando}>
-                {v.cargando ? 'Ingresando…' : 'Iniciar sesión'}{" "}
+              <button type="button" className="btn btn-pri" onClick={v.ingresar} disabled={v.cargando} aria-busy={v.cargando}>
+                {v.textoIngresar}{" "}
                 <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M5 12h14"></path>
                   <path d="M13 6l6 6-6 6"></path>
                 </svg>
               </button>
+              {v.hayErrorServidor ? (
+                <p role="alert" style={sx("margin: 0; font-size: 14px; line-height: 1.4; font-weight: 600; color: #FF051E")}>
+                  {v.errorServidor}
+                </p>
+              ) : null}
+              {" "}
+              <div className="sep">
+                o
+              </div>
+              {" "}
+              <a href="#/ceedi/trayectorias" className="btn btn-sec" onClick={v.entrarCeedi}>
+                Continuar con Google
+              </a>
               {" "}
             </div>
             {" "}

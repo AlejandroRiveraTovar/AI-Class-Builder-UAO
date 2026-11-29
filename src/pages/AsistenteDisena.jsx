@@ -1,15 +1,19 @@
 import { Fragment, useEffect } from 'react';
 import { PageLogic, usePageLogic } from '../lib/pageLogic.js';
 import { sx } from '../lib/sx.js';
-import { enviarAlAgente, resolverSugerencia } from '../lib/agentChat.js';
+import { ejecutarAsistente } from '../lib/api.js';
+import MensajeIA from '../components/MensajeIA.jsx';
 import Sidebar from '../components/Sidebar.jsx';
 import './AsistenteDisena.css';
 
-// Lógica y datos de la página (estado local, sin servidor).
+// Id del asistente en el backend (POST /api/v1/agents/:id/run).
+const AGENTE = 'actividades_aprendizaje';
+
+// Lógica y datos de la página (el diálogo con la IA se pide al backend).
 class Logic extends PageLogic {
 constructor(props) {
 super(props);
-this.state = { decision: null, borrador: '', extra: [], cargando: false, error: '', ultimaSugerencia: null };
+this.state = { decision: null, borrador: '', extra: [], enviando: false };
 }
 renderValsPagina() {
 var self = this;
@@ -56,18 +60,26 @@ completadasTexto: hechas + ' de ' + lista.length + ' etapas completadas',
 pendiente: !d,
 decidida: !!d,
 decisionTexto: d === 'aceptada' ? 'Integraste ' + objeto + ' a tu trayectoria.' : 'Rechazaste esta propuesta. Pídele al asistente una nueva versión.',
-aceptar: function () { resolverSugerencia(self, 'accepted', 'actividades_aprendizaje'); self.setState({ decision: 'aceptada' }); },
-rechazar: function () { resolverSugerencia(self, 'rejected', 'actividades_aprendizaje'); self.setState({ decision: 'rechazada' }); },
+aceptar: function () { self.setState({ decision: 'aceptada' }); },
+rechazar: function () { self.setState({ decision: 'rechazada' }); },
 deshacer: function () { self.setState({ decision: null }); },
 borrador: this.state.borrador,
 escribir: function (e) { self.setState({ borrador: e.target.value }); },
 enviar: function (e) {
 e.preventDefault();
-enviarAlAgente(self, 'actividades_aprendizaje');
+var t = (self.state.borrador || '').trim();
+if (!t) return;
+if (self.state.enviando) return;
+var previos = self.state.extra.length;
+self.setState({ extra: self.state.extra.concat([{ texto: t }, { ia: true, pendiente: true, texto: '' }]), borrador: '', enviando: true });
+var poner = function (msg) { var lista = self.state.extra.slice(); lista[previos + 1] = msg; self.setState({ extra: lista, enviando: false }); };
+ejecutarAsistente(AGENTE, t).then(function (r) {
+poner({ ia: true, texto: (r && r.output) || 'El asistente no devolvió contenido.' });
+}).catch(function (err) {
+poner({ error: true, texto: (err && err.message) || 'No fue posible obtener la respuesta del asistente.' });
+});
 },
-extra: this.state.extra,
-cargando: this.state.cargando,
-error: this.state.error
+extra: this.state.extra
 };
 }
 
@@ -380,16 +392,8 @@ export default function AsistenteDisena(props) {
               {" "}
             </div>
             {" "}
-            {(v.extra || []).map((m, m_i) => m?.rol === 'ia' ? (
-              <Fragment key={m_i}>
-                <div style={sx("display: flex; justify-content: flex-start; align-items: flex-start; gap: 12px")}>
-                  <div style={sx("max-width: 720px; background: #FFFFFF; color: #8A1428; border: 1px solid #F1E4D3; border-radius: 4px 18px 18px 18px; padding: 16px 20px")}>
-                    <p style={sx("margin: 0; font-size: 16px; line-height: 1.55; white-space: pre-wrap")}>
-                      {m?.texto}
-                    </p>
-                  </div>
-                </div>
-              </Fragment>
+            {(v.extra || []).map((m, m_i) => (m?.ia || m?.error) ? (
+              <MensajeIA key={m_i} mensaje={m} />
             ) : (
               <Fragment key={m_i}>
                 {" "}
@@ -409,16 +413,6 @@ export default function AsistenteDisena(props) {
                 {" "}
               </Fragment>
             ))}
-            {v.cargando ? (
-              <p role="status" style={sx("margin: 0; font-size: 15px; color: #A1434F")}>
-                El asistente está respondiendo…
-              </p>
-            ) : null}
-            {v.error ? (
-              <p role="alert" style={sx("margin: 0; font-size: 15px; font-weight: 700; color: #AC0B32")}>
-                {v.error}
-              </p>
-            ) : null}
             {" "}
           </div>
           {" "}
